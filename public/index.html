@@ -1083,11 +1083,9 @@ function deleteClientSheet(clientId) {
   });
 }
 
-// Treatments that follow the client's price: nothing paid on them yet.
-const unpaidOf = (clientId) => [...state.treatments.values()].filter((t) => t.clientId === clientId && calc(t).paid === 0);
-
 function clientSheet(c) {
   const isNew = !c; c = c || { code: nextCode() };
+  const count = isNew ? 0 : [...state.treatments.values()].filter((t) => t.clientId === c.id).length;
   openSheet(`
     <header><h2>${isNew ? "מטופל חדש" : "עריכת מטופל"}</h2><button class="btn small" type="button" data-close>סגירה</button></header>
     <div class="field"><label for="c-name">שם מטופל</label><input id="c-name" value="${esc(c.name || "")}" required></div>
@@ -1095,7 +1093,6 @@ function clientSheet(c) {
       <div class="field"><label for="c-code">קוד</label><input id="c-code" value="${esc(c.code || "")}"></div>
       <div class="field"><label for="c-price">מחיר לטיפול (₪)</label><input id="c-price" type="number" inputmode="decimal" min="0" value="${esc(c.price || "")}"></div>
     </div>
-    <div class="pay-total" id="c-price-note" hidden></div>
     <div class="field"><label for="c-phone">טלפון</label><input id="c-phone" type="tel" dir="ltr" style="text-align:right" value="${esc(c.phone || "")}"></div>
     <div class="field"><label for="c-notes">הערות</label><textarea id="c-notes">${esc(c.notes || "")}</textarea></div>
     <div class="err" id="c-err" hidden></div>
@@ -1106,25 +1103,11 @@ function clientSheet(c) {
     const dup = findClientByName(name);
     if (dup && dup.id !== c.id) { err.textContent = "כבר קיים מטופל בשם הזה."; err.hidden = false; return; }
     const data = { name, code: $("c-code").value.trim(), price: +$("c-price").value || 0, phone: $("c-phone").value.trim(), notes: $("c-notes").value.trim() };
-    try {
-      await put("clients", isNew ? newId() : c.id, data);
-      // A new price also applies to the treatments the client hasn't paid for yet; paid ones keep their price.
-      const repriced = isNew || data.price === (c.price || 0) ? [] : unpaidOf(c.id).filter((t) => (+t.cost || 0) !== data.price);
-      for (const t of repriced) await put("treatments", t.id, { ...clean(t), cost: data.price });
-      closeSheet();
-      toast(isNew ? "המטופל נוסף" : repriced.length ? `המחיר עודכן גם ב-${repriced.length === 1 ? "טיפול אחד שלא שולם" : repriced.length + " טיפולים שלא שולמו"}` : "השינויים נשמרו", repriced.length ? 4500 : 2600);
-    }
+    try { await put("clients", isNew ? newId() : c.id, data); closeSheet(); toast(isNew ? "המטופל נוסף" : "השינויים נשמרו"); }
     catch (e) { writeError(e); }
   }, () => {
     const del = $("c-del");
     if (del) del.onclick = () => deleteClientSheet(c.id);
-    if (isNew) return;
-    const note = () => {
-      const price = +$("c-price").value || 0, n = price === (c.price || 0) ? 0 : unpaidOf(c.id).filter((t) => (+t.cost || 0) !== price).length;
-      $("c-price-note").hidden = !n;
-      if (n) $("c-price-note").textContent = `המחיר החדש יחול גם על ${n === 1 ? "טיפול אחד שעוד לא שולם" : n + " טיפולים שעוד לא שולמו"}. טיפולים ששולמו לא ישתנו.`;
-    };
-    $("c-price").addEventListener("input", note);
   });
 }
 
