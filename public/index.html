@@ -1183,9 +1183,19 @@ function summarySheet(id) {
     <div class="sum-tools"><button class="btn mic" type="button" id="s-mic"></button><span class="muted" id="s-mic-status" style="font-size:.85rem"></span></div>
     ${meta}
     <div class="err" id="s-err" hidden></div>
-    <footer><button class="btn primary" type="submit" id="s-save">שמירת הסיכום</button><button class="btn" type="button" id="s-card">כרטיס מטופל</button></footer>
+    <footer><span class="actions"><button class="btn primary" type="submit" id="s-save">${hasSummary(t) ? "שמירת התיקונים" : "שמירת הסיכום"}</button><button class="btn" type="button" id="s-card">כרטיס מטופל</button></span>
+      ${hasSummary(t) ? `<button class="btn danger" type="button" id="s-del">מחיקת הסיכום</button>` : ""}</footer>
   `, async () => { if (await saveSummary()) { closeSheet(); toast("סיכום הטיפול נשמר"); } }, () => {
     $("sheet").classList.add("wide");
+    if ($("s-del")) armDelete($("s-del"), async () => {
+      if (stopDictation) stopDictation();
+      try {
+        const fresh = state.treatments.get(t.id) || t, rest = clean(fresh);
+        delete rest.summary; delete rest.summaryBy; delete rest.summaryAt;
+        await put("treatments", t.id, rest);
+        closeSheet(); toast("הסיכום נמחק");
+      } catch (e) { writeError(e); $("s-del").disabled = false; }
+    });
     stopDictation = wireDictation($("s-mic"), $("s-text"), $("s-mic-status"));
     $("s-card").onclick = async () => { if (await saveSummary()) clientCardSheet(t.clientId); };
     if (gap) $("s-gap").onclick = async () => { if (await saveSummary()) summarySheet(gap.id); };
