@@ -1124,6 +1124,18 @@ const MIC_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 // Voice dictation through the browser's speech recognition (Chrome, Edge, Android, iPhone Safari).
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Chrome on Android repeats the whole phrase in each new result ("צריך", "צריך לבדוק", ...),
+// so a result that extends the previous one replaces it instead of being appended.
+function joinResults(results) {
+  const parts = [];
+  for (let i = 0; i < results.length; i++) {
+    const text = results[i][0].transcript.trim(); if (!text) continue;
+    const prev = parts[parts.length - 1];
+    if (prev && text.startsWith(prev)) parts[parts.length - 1] = text;
+    else if (!prev || !prev.startsWith(text)) parts.push(text);
+  }
+  return parts.join(" ");
+}
 function wireDictation(btn, area, status) {
   const idle = `${MIC_ICON}<span>הכתבה בקול</span>`;
   btn.innerHTML = idle;
@@ -1140,12 +1152,8 @@ function wireDictation(btn, area, status) {
     let heard = "";
     rec = new SpeechRec(); rec.lang = "he-IL"; rec.continuous = true; rec.interimResults = true;
     rec.onresult = (e) => {
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) heard += r[0].transcript.trim() + " "; else interim += r[0].transcript;
-      }
-      area.value = base + heard + interim;
+      heard = joinResults(e.results); // rebuilt from every result each time, never accumulated
+      area.value = base + heard;
       area.dispatchEvent(new Event("input"));
     };
     rec.onerror = (e) => {
