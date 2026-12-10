@@ -150,6 +150,7 @@ main.container > *, .view > div > * { min-width: 0; }
 .field textarea { min-height: 72px; resize: vertical; }
 .field .hint { font-size: .78rem; color: var(--primary); min-height: 1em; }
 .entry-msg { grid-column: 1 / -1; }
+.saved-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 8px; padding: 8px 12px; }
 .warnbox { display: flex; gap: 8px; align-items: flex-start; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); border-radius: 8px; padding: 10px 12px; font-size: .9rem; font-weight: 600; }
 .warnbox::before { content: "!"; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: var(--surface); display: grid; place-items: center; font-weight: 800; font-size: .8rem; }
 .field .invalid, .field .invalid:focus { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
@@ -305,6 +306,7 @@ td.notes { white-space: normal; min-width: 160px; max-width: 280px; color: var(-
             <div class="field notes-f"><label for="q-notes">הערות</label><input id="q-notes" placeholder="לא חובה"></div>
             <div class="field submit-f"><button class="btn primary" type="submit" id="q-submit">הוספה ליומן</button></div>
             <div class="entry-msg" id="q-err" hidden></div>
+            <div class="entry-msg saved-row" id="q-after" hidden></div>
           </div>
         </form>
 
@@ -860,6 +862,7 @@ function showFormError(errId, x) {
   }
 }
 
+let lastSavedId = null; // the treatment saveTreatment wrote last
 async function saveTreatment(p, existing) {
   const nm = $(p + "-client").value.trim(), date = $(p + "-date").value;
   if (!nm) throw { user: "צריך למלא שם מטופל.", field: p + "-client" };
@@ -902,7 +905,9 @@ async function saveTreatment(p, existing) {
   }
   // Start from the stored treatment so fields this form doesn't show (the treatment summary) survive an edit.
   const data = { ...(existing ? clean(existing) : {}), clientId: client.id, date, cost, paid: spill.length ? cost : paid, method, payDate, payWay: paid > 0 ? payWay : "", notes: $(p + "-notes").value.trim() };
-  await put("treatments", existing ? existing.id : newId(), data);
+  const tid = existing ? existing.id : newId();
+  await put("treatments", tid, data);
+  lastSavedId = tid;
   for (const s of spill) await put("treatments", s.t.id, { ...clean(s.t), paid: s.paid, payDate, method, payWay });
   return spill.length ? `נרשם תשלום של ${money(paid)}: הטיפול הזה ועוד ${spill.length === 1 ? "טיפול קודם אחד" : spill.length + " טיפולים קודמים"} שלא שולמו` : null;
 }
@@ -928,7 +933,12 @@ $("entry").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("q-err"), btn = $("q-submit"); err.hidden = true; btn.disabled = true;
   try {
+    const who = $("q-client").value.trim(), when = $("q-date").value;
     const msg = await saveTreatment("q", null);
+    // Right after registering, offer the summary for this treatment next to the client's name.
+    $("q-after").innerHTML = `<span>✓ הטיפול של <b>${esc(who)}</b> מ-${fmtDate(when)} נרשם ביומן.</span>
+      <button class="btn small sum-missing" type="button" data-act="summary" data-id="${esc(lastSavedId)}">+ כתיבת סיכום טיפול</button>`;
+    $("q-after").hidden = false;
     for (const id of ["q-client", "q-cost", "q-paid", "q-paydate", "q-notes"]) $(id).value = "";
     $("q-method").value = ""; $("q-payway").value = ""; entryHint();
     document.querySelectorAll("#entry .invalid").forEach((e) => e.classList.remove("invalid"));
