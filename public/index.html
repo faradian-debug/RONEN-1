@@ -1238,19 +1238,19 @@ const overviewIcon = (c) => c && c.id
 function overviewSheet(clientId) {
   const c = state.clients.get(clientId); if (!c) return;
   const ts = treatmentsOf(clientId), written = ts.filter(hasSummary);
-  const refs = ts.map((t) => `<article class="sum-item"><b class="num">${fmtDate(t.date)}</b>
-      ${hasSummary(t) ? `<div class="sum-text">${esc(t.summary)}</div>` : `<span class="muted">לא נכתב סיכום לטיפול הזה.</span>`}</article>`).join("");
+  // Every treatment, oldest first, with its summary — the starting text of the general summary.
+  const compiled = [...ts].reverse().map((t) => `${fmtDate(t.date)}\n${hasSummary(t) ? t.summary.trim() : "(לא נכתב סיכום לטיפול הזה)"}`).join("\n\n");
+  const prefilled = !hasOverview(c) && !!ts.length;
   const meta = c.overviewAt ? `<div class="sum-meta"><span>עודכן לאחרונה: ${esc(new Date(c.overviewAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }))}</span>${c.overviewBy ? `<span>על ידי ${esc(c.overviewBy)}</span>` : ""}</div>` : "";
   openSheet(`
     <header><h2>סיכום כללי · ${esc(c.name)}</h2><button class="btn small" type="button" data-close>סגירה</button></header>
     <div class="sum-meta"><span>${ts.length} טיפולים</span>${ts.length ? `<span>${fmtDate(ts[ts.length - 1].date)} עד ${fmtDate(ts[0].date)}</span>` : ""}<span>${written.length} סיכומי טיפול נכתבו</span></div>
-    <div class="field"><label for="o-text">סיכום כללי של כל הטיפולים</label><textarea id="o-text" placeholder="תמונה כללית של התהליך: מטרות, התקדמות, מה עבד, המלצות להמשך…">${esc(c.overview || "")}</textarea></div>
-    <div class="sum-tools"><button class="btn mic" type="button" id="o-mic"></button><span class="muted" id="o-mic-status" style="font-size:.85rem"></span></div>
+    <div class="field"><label for="o-text">סיכום כללי של כל הטיפולים</label><textarea id="o-text" placeholder="תמונה כללית של התהליך: מטרות, התקדמות, מה עבד, המלצות להמשך…">${esc(prefilled ? compiled : c.overview || "")}</textarea></div>
+    ${prefilled ? `<span class="muted" style="font-size:.85rem">בתיבה נאספו כל הטיפולים לפי תאריך, מהראשון לאחרון. אפשר לערוך ולהוסיף, ואז לשמור.</span>` : ""}
+    <div class="sum-tools"><button class="btn mic" type="button" id="o-mic"></button>${ts.length ? `<button class="btn" type="button" id="o-collect">איסוף כל הטיפולים לפי תאריך</button>` : ""}<span class="muted" id="o-mic-status" style="font-size:.85rem"></span></div>
     ${meta}
     <footer><span class="actions"><button class="btn primary" type="submit" id="o-save">${hasOverview(c) ? "שמירת התיקונים" : "שמירת הסיכום הכללי"}</button></span>
       ${hasOverview(c) ? `<button class="btn danger" type="button" id="o-del">מחיקת הסיכום הכללי</button>` : ""}</footer>
-    <h3 style="font-size:1rem">סיכומי הטיפולים, לעיון</h3>
-    <div class="sum-list">${refs || `<span class="muted">עוד לא נרשמו טיפולים למטופל הזה.</span>`}</div>
   `, async () => {
     if (stopDictation) stopDictation();
     const text = $("o-text").value.trim();
@@ -1264,6 +1264,16 @@ function overviewSheet(clientId) {
   }, () => {
     $("sheet").classList.add("wide");
     stopDictation = wireDictation($("o-mic"), $("o-text"), $("o-mic-status"));
+    // Re-collect the treatments into the box; asks for a second click before replacing typed text.
+    const collect = $("o-collect");
+    if (collect) collect.onclick = () => {
+      const area = $("o-text"), current = area.value.trim();
+      if (current && current !== compiled && !collect.classList.contains("armed")) {
+        collect.classList.add("armed"); collect.textContent = "לחיצה נוספת תחליף את הטקסט בתיבה"; return;
+      }
+      area.value = compiled; area.focus(); area.setSelectionRange(area.value.length, area.value.length);
+      collect.classList.remove("armed"); collect.textContent = "איסוף כל הטיפולים לפי תאריך";
+    };
     if ($("o-del")) armDelete($("o-del"), async () => {
       if (stopDictation) stopDictation();
       try {
