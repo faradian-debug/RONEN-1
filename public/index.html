@@ -1238,15 +1238,15 @@ const overviewIcon = (c) => c && c.id
 function overviewSheet(clientId) {
   const c = state.clients.get(clientId); if (!c) return;
   const ts = treatmentsOf(clientId), written = ts.filter(hasSummary);
-  // Every treatment, oldest first, with its summary — the starting text of the general summary.
-  const compiled = [...ts].reverse().map((t) => `${fmtDate(t.date)}\n${hasSummary(t) ? t.summary.trim() : "(לא נכתב סיכום לטיפול הזה)"}`).join("\n\n");
+  // Every treatment, newest first, with its summary — the starting text of the general summary.
+  const compiled = ts.map((t) => `${fmtDate(t.date)}\n${hasSummary(t) ? t.summary.trim() : "(לא נכתב סיכום לטיפול הזה)"}`).join("\n\n");
   const prefilled = !hasOverview(c) && !!ts.length;
   const meta = c.overviewAt ? `<div class="sum-meta"><span>עודכן לאחרונה: ${esc(new Date(c.overviewAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }))}</span>${c.overviewBy ? `<span>על ידי ${esc(c.overviewBy)}</span>` : ""}</div>` : "";
   openSheet(`
     <header><h2>סיכום כללי · ${esc(c.name)}</h2><button class="btn small" type="button" data-close>סגירה</button></header>
     <div class="sum-meta"><span>${ts.length} טיפולים</span>${ts.length ? `<span>${fmtDate(ts[ts.length - 1].date)} עד ${fmtDate(ts[0].date)}</span>` : ""}<span>${written.length} סיכומי טיפול נכתבו</span></div>
     <div class="field"><label for="o-text">סיכום כללי של כל הטיפולים</label><textarea id="o-text" placeholder="תמונה כללית של התהליך: מטרות, התקדמות, מה עבד, המלצות להמשך…">${esc(prefilled ? compiled : c.overview || "")}</textarea></div>
-    ${prefilled ? `<span class="muted" style="font-size:.85rem">בתיבה נאספו כל הטיפולים לפי תאריך, מהראשון לאחרון. אפשר לערוך ולהוסיף, ואז לשמור.</span>` : ""}
+    ${prefilled ? `<span class="muted" style="font-size:.85rem">בתיבה נאספו כל הטיפולים לפי תאריך, מהאחרון לראשון. אפשר לערוך ולהוסיף, ואז לשמור.</span>` : ""}
     <div class="sum-tools"><button class="btn mic" type="button" id="o-mic"></button>${ts.length ? `<button class="btn" type="button" id="o-collect">איסוף כל הטיפולים לפי תאריך</button>` : ""}<span class="muted" id="o-mic-status" style="font-size:.85rem"></span></div>
     ${meta}
     <footer><span class="actions"><button class="btn primary" type="submit" id="o-save">${hasOverview(c) ? "שמירת התיקונים" : "שמירת הסיכום הכללי"}</button></span>
