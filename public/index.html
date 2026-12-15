@@ -208,11 +208,17 @@ td.notes { white-space: normal; min-width: 160px; max-width: 280px; color: var(-
 .tip .why { color: var(--muted); font-size: .8rem; }
 .sheet.wide { width: min(680px, 100%); }
 .btn.sum-done { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.name-cell { display: inline-flex; align-items: center; gap: 8px; }
+.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); padding: 0; }
+.icon-btn svg { width: 17px; height: 17px; }
+.icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+.icon-btn.has { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
+.overview-box { border-color: var(--primary); background: var(--primary-soft); }
 .btn.sum-missing { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 .btn.mic svg { width: 16px; height: 16px; flex: none; }
 .btn.mic.rec { background: var(--bad); color: #fff; border-color: var(--bad); }
 @media (prefers-reduced-motion: no-preference) { .btn.mic.rec { animation: pulse 1.2s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .7; } } }
-.sheet textarea#s-text { min-height: 240px; line-height: 1.6; }
+.sheet textarea#s-text, .sheet textarea#o-text { min-height: 240px; line-height: 1.6; }
 .sum-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .sum-meta, .card-info { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: .85rem; }
 .sum-list { display: grid; gap: 10px; }
@@ -721,7 +727,7 @@ function renderTreatments() {
   const body = rows.map((t) => {
     const cl = clientOf(t), c = calc(t); tc += c.cost; tp += c.paid; tb += Math.max(c.bal, 0);
     return `<tr>
-      <td><button class="linkish" type="button" data-act="filter-client" data-name="${esc(cl.name)}">${esc(cl.name)}</button></td>
+      <td><span class="name-cell"><button class="linkish" type="button" data-act="filter-client" data-name="${esc(cl.name)}">${esc(cl.name)}</button>${overviewIcon(cl)}</span></td>
       <td>${summaryButton(t)}</td>
       <td class="code">${esc(cl.code)}</td>
       <td class="num">${fmtDate(t.date)}</td>
@@ -768,7 +774,7 @@ function renderClients() {
     tn += a.n; tp += a.paid; tb += Math.max(a.bal, 0);
     const chip = a.n === 0 ? `<span class="chip none">עוד לא נרשמו טיפולים</span>` : a.bal > 0 ? `<button type="button" class="chip bad tipped" data-tip-client="${esc(a.c.id)}">חוב ${money(a.bal)}</button>` : a.bal < 0 ? `<button type="button" class="chip warn tipped" data-tip-client="${esc(a.c.id)}">זכות ${money(-a.bal)}</button>` : `<span class="chip ok">מאוזן</span>`;
     return `<tr>
-      <td><button class="linkish" type="button" data-act="open-client" data-name="${esc(a.c.name)}">${esc(a.c.name)}</button></td>
+      <td><span class="name-cell"><button class="linkish" type="button" data-act="open-client" data-name="${esc(a.c.name)}">${esc(a.c.name)}</button>${overviewIcon(a.c)}</span></td>
       <td class="code">${esc(a.c.code)}</td>
       <td class="num" dir="ltr" style="text-align:right">${esc(a.c.phone || "")}</td>
       <td class="n">${a.c.price ? money(a.c.price) : '<span class="muted">—</span>'}</td>
@@ -1222,6 +1228,54 @@ function summarySheet(id) {
   }
 }
 
+/* General summary: one text per client covering the whole course of treatment. */
+const hasOverview = (c) => !!(c && (c.overview || "").trim());
+const OVERVIEW_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg>`;
+const overviewIcon = (c) => c && c.id
+  ? `<button class="icon-btn ${hasOverview(c) ? "has" : ""}" type="button" data-act="overview" data-id="${esc(c.id)}" title="${hasOverview(c) ? "סיכום כללי של כל הטיפולים" : "כתיבת סיכום כללי של כל הטיפולים"}" aria-label="סיכום כללי של ${esc(c.name)}">${OVERVIEW_ICON}</button>`
+  : "";
+
+function overviewSheet(clientId) {
+  const c = state.clients.get(clientId); if (!c) return;
+  const ts = treatmentsOf(clientId), written = ts.filter(hasSummary);
+  const refs = ts.map((t) => `<article class="sum-item"><b class="num">${fmtDate(t.date)}</b>
+      ${hasSummary(t) ? `<div class="sum-text">${esc(t.summary)}</div>` : `<span class="muted">לא נכתב סיכום לטיפול הזה.</span>`}</article>`).join("");
+  const meta = c.overviewAt ? `<div class="sum-meta"><span>עודכן לאחרונה: ${esc(new Date(c.overviewAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }))}</span>${c.overviewBy ? `<span>על ידי ${esc(c.overviewBy)}</span>` : ""}</div>` : "";
+  openSheet(`
+    <header><h2>סיכום כללי · ${esc(c.name)}</h2><button class="btn small" type="button" data-close>סגירה</button></header>
+    <div class="sum-meta"><span>${ts.length} טיפולים</span>${ts.length ? `<span>${fmtDate(ts[ts.length - 1].date)} עד ${fmtDate(ts[0].date)}</span>` : ""}<span>${written.length} סיכומי טיפול נכתבו</span></div>
+    <div class="field"><label for="o-text">סיכום כללי של כל הטיפולים</label><textarea id="o-text" placeholder="תמונה כללית של התהליך: מטרות, התקדמות, מה עבד, המלצות להמשך…">${esc(c.overview || "")}</textarea></div>
+    <div class="sum-tools"><button class="btn mic" type="button" id="o-mic"></button><span class="muted" id="o-mic-status" style="font-size:.85rem"></span></div>
+    ${meta}
+    <footer><span class="actions"><button class="btn primary" type="submit" id="o-save">${hasOverview(c) ? "שמירת התיקונים" : "שמירת הסיכום הכללי"}</button></span>
+      ${hasOverview(c) ? `<button class="btn danger" type="button" id="o-del">מחיקת הסיכום הכללי</button>` : ""}</footer>
+    <h3 style="font-size:1rem">סיכומי הטיפולים, לעיון</h3>
+    <div class="sum-list">${refs || `<span class="muted">עוד לא נרשמו טיפולים למטופל הזה.</span>`}</div>
+  `, async () => {
+    if (stopDictation) stopDictation();
+    const text = $("o-text").value.trim();
+    if (text === (c.overview || "").trim()) { closeSheet(); return; }
+    $("o-save").disabled = true;
+    try {
+      const fresh = state.clients.get(c.id) || c;
+      await put("clients", c.id, { ...clean(fresh), overview: text, overviewBy: (me && (me.displayName || me.email)) || "", overviewAt: new Date().toISOString() });
+      closeSheet(); toast("הסיכום הכללי נשמר");
+    } catch (e) { writeError(e); $("o-save").disabled = false; }
+  }, () => {
+    $("sheet").classList.add("wide");
+    stopDictation = wireDictation($("o-mic"), $("o-text"), $("o-mic-status"));
+    if ($("o-del")) armDelete($("o-del"), async () => {
+      if (stopDictation) stopDictation();
+      try {
+        const rest = clean(state.clients.get(c.id) || c);
+        delete rest.overview; delete rest.overviewBy; delete rest.overviewAt;
+        await put("clients", c.id, rest);
+        closeSheet(); toast("הסיכום הכללי נמחק");
+      } catch (e) { writeError(e); $("o-del").disabled = false; }
+    });
+  });
+}
+
 // The client's folder: details plus every treatment with its summary, newest first.
 function clientCardSheet(clientId) {
   const c = state.clients.get(clientId); if (!c) return;
@@ -1239,6 +1293,10 @@ function clientCardSheet(clientId) {
       ${missing ? `<span class="chip warn">${missing === 1 ? "חסר סיכום אחד" : `חסרים ${missing} סיכומים`}</span>` : ts.length ? `<span class="chip ok">כל הסיכומים נכתבו</span>` : ""}
     </div>
     ${c.notes ? `<div class="sum-text muted">${esc(c.notes)}</div>` : ""}
+    <article class="sum-item overview-box">
+      <div class="sum-head"><b>סיכום כללי</b><button class="btn small ${hasOverview(c) ? "" : "sum-missing"}" type="button" data-act="overview" data-id="${esc(c.id)}">${hasOverview(c) ? "עריכת הסיכום הכללי" : "+ כתיבת סיכום כללי"}</button></div>
+      ${hasOverview(c) ? `<div class="sum-text">${esc(c.overview)}</div>` : `<span class="muted">עוד לא נכתב סיכום כללי למטופל.</span>`}
+    </article>
     <h3 style="font-size:1rem">סיכומי טיפולים</h3>
     <div class="sum-list">${items || `<span class="muted">עוד לא נרשמו טיפולים למטופל הזה.</span>`}</div>
   `, () => {}, () => $("sheet").classList.add("wide"));
@@ -1263,7 +1321,8 @@ function clientSheet(c) {
     if (!name) { err.textContent = "צריך למלא שם."; err.hidden = false; return; }
     const dup = findClientByName(name);
     if (dup && dup.id !== c.id) { err.textContent = "כבר קיים מטופל בשם הזה."; err.hidden = false; return; }
-    const data = { name, code: $("c-code").value.trim(), price: +$("c-price").value || 0, phone: $("c-phone").value.trim(), notes: $("c-notes").value.trim() };
+    // Keep fields this form doesn't show (the general summary) when editing.
+    const data = { ...(isNew ? {} : clean(state.clients.get(c.id) || c)), name, code: $("c-code").value.trim(), price: +$("c-price").value || 0, phone: $("c-phone").value.trim(), notes: $("c-notes").value.trim() };
     try { await put("clients", isNew ? newId() : c.id, data); closeSheet(); toast(isNew ? "המטופל נוסף" : "השינויים נשמרו"); }
     catch (e) { writeError(e); }
   }, () => {
@@ -1405,6 +1464,7 @@ document.addEventListener("click", (e) => {
   else if (act === "unshare") unshare(b);
   else if (act === "summary") summarySheet(b.dataset.id);
   else if (act === "card") clientCardSheet(b.dataset.id);
+  else if (act === "overview") overviewSheet(b.dataset.id);
   else if (act === "join") {
     b.disabled = true;
     setDoc(doc(fs, "users", uid), { joined: b.dataset.owner }, { merge: true })
