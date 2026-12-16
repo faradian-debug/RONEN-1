@@ -64,7 +64,7 @@ button:disabled { cursor: default; opacity: .55; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .num, td.n { font-variant-numeric: tabular-nums; }
 .gutter { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
-.container { max-width: 1280px; margin: 0 auto; }
+.container { max-width: 1600px; margin: 0 auto; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--surface); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: .9rem; white-space: nowrap; transition: background .12s, border-color .12s; }
@@ -161,14 +161,17 @@ main.container > *, .view > div > * { min-width: 0; }
 .toolbar input[type="search"] { width: 220px; }
 .toolbar .spacer { flex: 1; }
 .scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-th, td { padding: 11px 14px; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--line); }
-th { font-size: .78rem; color: var(--muted); font-weight: 600; background: var(--surface); position: sticky; top: 0; }
+table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+th, td { padding: 8px 7px; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { font-size: .74rem; white-space: normal; line-height: 1.25; color: var(--muted); font-weight: 600; background: var(--surface); position: sticky; top: 0; }
 td.n, th.n { text-align: end; }
 tbody tr { transition: background .1s; }
 tbody tr:hover td { background: var(--surface-2); }
+td .btn.small { padding: 4px 8px; font-size: .78rem; }
+td .actions { gap: 4px; }
+.chip { white-space: nowrap; }
 tfoot td { font-weight: 700; background: var(--surface-2); border-bottom: 0; }
-td.notes { white-space: normal; min-width: 160px; max-width: 280px; color: var(--muted); font-size: .85rem; }
+td.notes { white-space: normal; min-width: 80px; max-width: 200px; color: var(--muted); font-size: .85rem; }
 .muted { color: var(--muted); }
 .code { color: var(--muted); font-variant-numeric: tabular-nums; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; }
